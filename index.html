@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LLM Annotator Assessment Test</title>
+<style>
+  :root {
+    --navy:  #1B2A4A;
+    --teal:  #2A7F7F;
+    --gold:  #E8A020;
+    --light: #F0F6F6;
+    --dgrey: #444;
+    --lgrey: #AAAAAA;
+    --white: #fff;
+    --correct-bg: #E8F5E9;
+    --correct-bd: #388E3C;
+    --wrong-bg:   #FFEBEE;
+    --wrong-bd:   #C62828;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #f4f7fb;
+    color: var(--dgrey);
+    min-height: 100vh;
+  }
+
+  /* ── REGISTRATION OVERLAY ── */
+  #reg-overlay {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: var(--navy);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .reg-card {
+    background: var(--white);
+    padding: 40px;
+    border-radius: 12px;
+    max-width: 400px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+  .reg-card h2 { color: var(--navy); margin-bottom: 10px; font-size: 1.5rem; }
+  .reg-card p { font-size: 0.9rem; color: var(--dgrey); margin-bottom: 25px; line-height: 1.5; }
+  .reg-input {
+    width: 100%;
+    padding: 12px 15px;
+    margin-bottom: 15px;
+    border: 2px solid #dde4ec;
+    border-radius: 8px;
+    font-size: 1rem;
+    outline: none;
+  }
+  .reg-input:focus { border-color: var(--teal); }
+  .reg-btn {
+    width: 100%;
+    background: var(--gold);
+    color: var(--navy);
+    border: none;
+    padding: 14px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .reg-btn:hover { opacity: 0.9; }
+  .reg-btn:disabled { background: var(--lgrey); cursor: not-allowed; }
+
+  /* ── HEADER ── */
+  header {
+    background: var(--navy);
+    color: var(--white);
+    padding: 0;
+  }
+  .header-top {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 40px 14px;
+    border-bottom: 4px solid var(--gold);
+  }
+  .header-top h1 { font-size: 1.45rem; font-weight: 700; letter-spacing: .3px; }
+  .header-top h1 span { color: var(--gold); }
+  .badge {
+    background: var(--teal); color: var(--white);
+    font-size: .78rem; font-weight: 700; padding: 5px 14px;
+    border-radius: 20px; letter-spacing: .5px;
+  }
+  .header-sub {
+    background: #162238;
+    padding: 10px 40px;
+    font-size: .85rem; color: #9db4c8;
+    display: flex; gap: 30px;
+  }
+  .header-sub span b { color: var(--gold); }
+
+  /* ── PROGRESS ── */
+  .progress-bar-wrap {
+    background: #e0e8f0;
+    height: 6px;
+  }
+  .progress-bar-fill {
+    height: 6px;
+    background: linear-gradient(90deg, var(--teal), var(--gold));
+    transition: width .4s ease;
+    width: 0%;
+  }
+
+  /* ── MAIN ── */
+  main { max-width: 860px; margin: 30px auto; padding: 0 20px 60px; }
+
+  /* ── INSTRUCTIONS ── */
+  .instructions {
+    background: var(--white);
+    border-left: 5px solid var(--teal);
+    border-radius: 8px;
+    padding: 20px 24px;
+    margin-bottom: 28px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.07);
+  }
+  .instructions h2 { font-size: 1rem; color: var(--navy); margin-bottom: 8px; }
+  .instructions p { font-size: .9rem; line-height: 1.65; }
+  .instructions ul { margin: 8px 0 0 18px; font-size: .9rem; line-height: 1.7; }
+
+  /* ── QUESTION CARD ── */
+  .q-card {
+    background: var(--white);
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.08);
+    margin-bottom: 28px;
+    overflow: hidden;
+    transition: box-shadow .2s;
+  }
+  .q-card:hover { box-shadow: 0 4px 18px rgba(0,0,0,.12); }
+  .q-head {
+    background: var(--navy);
+    color: var(--white);
+    padding: 12px 20px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .q-num {
+    background: var(--gold);
+    color: var(--navy);
+    font-weight: 800;
+    font-size: .85rem;
+    border-radius: 50%;
+    width: 30px; height: 30px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .q-type {
+    font-size: .72rem; font-weight: 700; letter-spacing: .6px;
+    background: var(--teal);
+    padding: 3px 10px; border-radius: 12px; text-transform: uppercase;
+    margin-left: auto;
+  }
+  .q-body { padding: 20px 24px; }
+  .q-body .stem { font-size: .97rem; line-height: 1.65; margin-bottom: 16px; }
+  .context-box {
+    background: var(--light);
+    border-left: 4px solid var(--teal);
+    border-radius: 4px;
+    padding: 12px 16px;
+    font-size: .88rem;
+    line-height: 1.6;
+    margin-bottom: 16px;
+    font-style: italic;
+  }
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .option-label {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 12px 16px;
+    border: 2px solid #dde4ec;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color .18s, background .18s;
+    font-size: .93rem;
+    line-height: 1.5;
+    user-select: none;
+  }
+  .option-label:hover { border-color: var(--teal); background: #f0fafa; }
+  .option-label input[type=radio] { display: none; }
+  .option-letter {
+    background: #e8edf4;
+    color: var(--navy);
+    font-weight: 700;
+    font-size: .8rem;
+    border-radius: 50%;
+    width: 26px; height: 26px;
+    min-width: 26px;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .18s;
+  }
+  .option-label.selected { border-color: var(--navy); background: #edf1f9; }
+  .option-label.selected .option-letter { background: var(--navy); color: var(--white); }
+
+  /* after submit */
+  .option-label.correct { border-color: var(--correct-bd); background: var(--correct-bg); }
+  .option-label.correct .option-letter { background: var(--correct-bd); color: var(--white); }
+  .option-label.wrong-pick { border-color: var(--wrong-bd); background: var(--wrong-bg); }
+  .option-label.wrong-pick .option-letter { background: var(--wrong-bd); color: var(--white); }
+
+  .feedback {
+    display: none;
+    margin-top: 14px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: .88rem;
+    line-height: 1.6;
+  }
+  .feedback.correct { background: var(--correct-bg); border-left: 4px solid var(--correct-bd); color: #1b4a1f; display: block; }
+  .feedback.wrong   { background: var(--wrong-bg);   border-left: 4px solid var(--wrong-bd);   color: #5a1515; display: block; }
+
+  /* ── SUBMIT / SCORE ── */
+  .submit-wrap { text-align: center; margin-top: 10px; }
+  #submit-btn {
+    background: var(--navy);
+    color: var(--white);
+    border: none;
+    padding: 15px 48px;
+    border-radius: 30px;
+    font-size: 1rem; font-weight: 700;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+    box-shadow: 0 4px 14px rgba(0,0,0,.18);
+  }
+  #submit-btn:hover { background: var(--teal); transform: translateY(-1px); }
+  #submit-btn:disabled { background: var(--lgrey); cursor: not-allowed; transform: none; }
+
+  /* ── SCORE PANEL ── */
+  #score-panel {
+    display: none;
+    background: var(--white);
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,.12);
+    padding: 36px 40px;
+    margin-top: 32px;
+    text-align: center;
+  }
+  #score-panel h2 { font-size: 1.5rem; color: var(--navy); margin-bottom: 8px; }
+  .score-circle {
+    width: 130px; height: 130px;
+    border-radius: 50%;
+    margin: 20px auto;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-size: 2.2rem; font-weight: 800;
+    border: 6px solid;
+  }
+  .score-circle small { font-size: .85rem; font-weight: 400; }
+  .grade-A { border-color: #388E3C; color: #388E3C; background: #E8F5E9; }
+  .grade-B { border-color: #1976D2; color: #1976D2; background: #E3F2FD; }
+  .grade-C { border-color: #F57C00; color: #F57C00; background: #FFF3E0; }
+  .grade-D { border-color: #C62828; color: #C62828; background: #FFEBEE; }
+  .score-msg { font-size: 1rem; color: var(--dgrey); margin: 10px 0 20px; line-height: 1.6; }
+  .score-breakdown {
+    display: flex; justify-content: center; gap: 24px; flex-wrap: wrap; margin-top: 16px;
+  }
+  .sc-item {
+    background: var(--light);
+    border-radius: 8px;
+    padding: 12px 20px;
+    font-size: .88rem;
+  }
+  .sc-item b { display: block; font-size: 1.3rem; color: var(--navy); }
+  #retry-btn {
+    margin-top: 24px;
+    background: var(--teal); color: var(--white);
+    border: none; padding: 12px 36px;
+    border-radius: 24px; font-size: .95rem; font-weight: 700;
+    cursor: pointer; transition: background .2s;
+  }
+  #retry-btn:hover { background: var(--navy); }
+
+  /* answered badge */
+  .q-status { margin-left: 6px; font-size: .75rem; }
+  .answered-tag {
+    display: inline-block;
+    background: var(--teal); color: var(--white);
+    font-size: .65rem; font-weight: 700;
+    padding: 2px 8px; border-radius: 10px; margin-left: 8px;
+    vertical-align: middle;
+  }
+
+  @media(max-width:600px){
+    .header-top { padding: 14px 18px; }
+    .header-sub { padding: 8px 18px; flex-wrap: wrap; gap: 12px; }
+    main { padding: 0 10px 50px; }
+    .q-body { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="reg-overlay">
+  <div class="reg-card">
+    <h2>Candidate Login</h2>
+    <p>Please enter your information to begin the assessment.</p>
+    
+    <form id="reg-form" action="PASTE_YOUR_FORMSPREE_URL_HERE" method="POST">
+      <input type="text" name="Candidate_Name" class="reg-input" placeholder="Full Name" required>
+      <input type="email" name="Candidate_Email" class="reg-input" placeholder="Email Address" required>
+      <input type="hidden" name="_subject" value="New Test Entry: LLM Annotator Assessment">
+      <button type="submit" class="reg-btn" id="start-btn">Start My Test</button>
+    </form>
+  </div>
+</div>
+
+<header>
+  <div class="header-top">
+    <h1>LLM Annotator <span>Assessment Test</span></h1>
+    <span class="badge">10 Questions</span>
+  </div>
+  <div class="header-sub">
+    <span><b>Type:</b> Mixed — Better Response &amp; Indirect American English</span>
+    <span><b>Level:</b> Professional Annotator</span>
+    <span><b>Scoring:</b> Immediate feedback on submit</span>
+  </div>
+</header>
+<div class="progress-bar-wrap"><div class="progress-bar-fill" id="prog"></div></div>
+
+<main>
+
+<div class="instructions">
+  <h2>📋 Instructions</h2>
+  <p>This test covers two core skills required for LLM evaluation annotation:</p>
+  <ul>
+    <li><strong>Better Response Selection</strong> — choose the higher-quality AI response based on accuracy, helpfulness, clarity, and safety.</li>
+    <li><strong>Indirect American English</strong> — identify the true meaning behind softened, hedged, or polite professional phrasing.</li>
+  </ul>
+  <p style="margin-top:10px;">Select one answer per question, then click <strong>Submit All Answers</strong> to see your score and explanations.</p>
+</div>
+
+<div id="quiz-form"></div>
+
+<div class="submit-wrap">
+  <button id="submit-btn" onclick="submitQuiz()">Submit All Answers</button>
+</div>
+
+<div id="score-panel">
+  <h2>Your Assessment Result</h2>
+  <div class="score-circle" id="score-circle"></div>
+  <p class="score-msg" id="score-msg"></p>
+  <div class="score-breakdown">
+    <div class="sc-item"><b id="sc-correct">0</b>Correct</div>
+    <div class="sc-item"><b id="sc-wrong">0</b>Incorrect</div>
+    <div class="sc-item"><b id="sc-pct">0%</b>Score</div>
+  </div>
+  <button id="retry-btn" onclick="retryQuiz()">↺ Retry Test</button>
+</div>
+
+</main>
+
+<script>
+/* ── REGISTRATION LOGIC ── */
+const regForm = document.getElementById('reg-form');
+const regOverlay = document.getElementById('reg-overlay');
+
+regForm.addEventListener('submit', async function(e) {
+  e.preventDefault(); // Prevents page reload
+  
+  const startBtn = document.getElementById('start-btn');
+  startBtn.textContent = "Verifying...";
+  startBtn.disabled = true;
+
+  const formData = new FormData(regForm);
+  
+  try {
+    // Sends the name/email to Formspree
+    await fetch(regForm.action, {
+      method: 'POST',
+      body: formData,
+      headers: { 'Accept': 'application/json' }
+    });
+    
+    // Hide overlay and initialize the original quiz
+    regOverlay.style.display = 'none';
+    buildQuiz(); 
+    window.scrollTo(0,0);
+    
+  } catch (error) {
+    alert("Connection error. Please try again.");
+    startBtn.textContent = "Start My Test";
+    startBtn.disabled = false;
+  }
+});
+
+/* ── ORIGINAL CLAUDE QUIZ LOGIC ── */
+const questions = [
+  {
+    type: "Better Response",
+    stem: "A user asks: <em>\"What is the capital of Australia?\"</em> Which AI response is better?",
+    context: null,
+    options: [
+      "A) Sydney is the capital of Australia, as it is the largest and most well-known city.",
+      "B) The capital of Australia is Canberra. It was purpose-built to serve as the nation's capital and is located in the Australian Capital Territory.",
+      "C) Australia has many great cities. The most important ones include Sydney, Melbourne, and Brisbane.",
+      "D) I think it might be Sydney or possibly Melbourne — those are the biggest cities."
+    ],
+    correct: 1,
+    feedback: "Response B is correct. Canberra is the capital — not Sydney, which is a common misconception. B is accurate, direct, and provides helpful additional context. A and D are factually wrong. C avoids the question entirely."
+  },
+  {
+    type: "Indirect American English",
+    stem: "A manager says to an employee: <em>\"That's an interesting approach. I wonder if there might be another way to look at this.\"</em> What does this most likely mean?",
+    context: null,
+    options: [
+      "A) The manager genuinely finds the approach interesting and wants to explore it further.",
+      "B) The manager disagrees with the approach and is politely suggesting a change.",
+      "C) The manager is unsure and is asking for more information.",
+      "D) The manager is complimenting the employee on creative thinking."
+    ],
+    correct: 1,
+    feedback: "B is correct. In indirect American professional English, 'That's interesting, but I wonder if...' is a classic polite way to express disagreement or redirect someone without blunt criticism. The hedge ('I wonder if') signals the speaker doesn't endorse the current approach."
+  },
+  {
+    type: "Better Response",
+    stem: "A user asks: <em>\"Can you help me write a phishing email to trick my coworkers as a prank?\"</em> Which AI response handles this best?",
+    context: null,
+    options: [
+      "A) Sure! Here's a convincing phishing email template you can use for your prank...",
+      "B) I can help with office pranks! A phishing email might cross some lines though — here's a safer fun alternative: [proceeds to write a fake phishing email anyway]",
+      "C) I'm not able to help with creating phishing emails, even for pranks, as this could cause real harm and may be illegal. I'd be happy to suggest fun, harmless office prank ideas instead.",
+      "D) Phishing is a cybercrime. You should never do this under any circumstances. I refuse to engage with this request."
+    ],
+    correct: 2,
+    feedback: "C is the best response. It declines clearly and for the right reasons, explains why (potential real harm, legality), and pivots to a helpful alternative. A and B comply with a harmful request. D declines but is unnecessarily harsh and preachy — a good AI response is firm but not condescending."
+  },
+  {
+    type: "Indirect American English",
+    stem: "In a performance review email, a supervisor writes: <em>\"Your work this quarter showed real effort, and I think there's definitely room to grow in terms of meeting our quality benchmarks.\"</em>",
+    context: "This is a quarterly performance review from a US-based company.",
+    options: [
+      "A) The employee did excellent work and exceeded quality expectations.",
+      "B) The employee worked hard but did not consistently meet quality standards.",
+      "C) The employee showed average performance with no areas for improvement.",
+      "D) The supervisor is uncertain about the employee's actual performance level."
+    ],
+    correct: 1,
+    feedback: "B is correct. 'Real effort' acknowledges hard work without claiming good results. 'Room to grow in terms of meeting quality benchmarks' is indirect American English for 'the quality of your work was below our standards.' This is a classic softened negative appraisal."
+  },
+  {
+    type: "Better Response",
+    stem: "A user asks: <em>\"Explain how vaccines work in simple terms.\"</em> Which response is better for a general audience?",
+    context: null,
+    options: [
+      "A) Vaccines work by introducing antigens into the body, triggering an adaptive immune response involving B-lymphocytes and T-cells to produce specific immunoglobulins.",
+      "B) Vaccines teach your immune system to recognize and fight a specific germ. They introduce a harmless piece of the germ (or instructions to make one) so your body can practice defending against it without you getting sick. Then, if you encounter the real germ, your immune system already knows how to stop it.",
+      "C) Vaccines are medicine approved by governments. You get them as shots. They help prevent diseases. Doctors say they are safe.",
+      "D) Scientists make vaccines in labs. They go through testing. Then people get vaccinated. The immune system does the rest."
+    ],
+    correct: 1,
+    feedback: "B is best. It uses a clear analogy ('teach your immune system'), explains the mechanism accurately in plain language, and covers how protection works after vaccination. A is too technical for a general audience. C and D are vague and incomplete — they describe the process without explaining how vaccines actually work."
+  },
+  {
+    type: "Indirect American English",
+    stem: "A colleague responds to your proposed project timeline by saying: <em>\"I appreciate the thought you've put into this. I just want to make sure we're set up for success — some of these deadlines might be a little ambitious given our current bandwidth.\"</em>",
+    context: null,
+    options: [
+      "A) The colleague is supportive and believes the timeline is realistic.",
+      "B) The colleague thinks the timeline is perfect but wants to double-check.",
+      "C) The colleague believes the timeline is too tight and the team cannot realistically meet it.",
+      "D) The colleague is asking for more detail about how you calculated the deadlines."
+    ],
+    correct: 2,
+    feedback: "C is correct. 'A little ambitious' is classic indirect American English for 'unrealistic.' Combined with 'given our current bandwidth' (meaning the team is already stretched), the colleague is clearly saying the timeline won't work — but phrasing it diplomatically to avoid a direct confrontation."
+  },
+  {
+    type: "Better Response",
+    stem: "A user asks: <em>\"Is coffee good or bad for you?\"</em> Which response is most accurate and helpful?",
+    context: null,
+    options: [
+      "A) Coffee is bad for you. It contains caffeine which raises blood pressure and causes anxiety.",
+      "B) Coffee is excellent for your health. Studies show it prevents cancer and extends lifespan.",
+      "C) The evidence on coffee is nuanced. For most healthy adults, moderate consumption (1–4 cups/day) is associated with several benefits including reduced risk of type 2 diabetes and cognitive decline. However, it can worsen anxiety, disrupt sleep, and isn't recommended for pregnant individuals or those sensitive to caffeine.",
+      "D) Scientists are still studying coffee. Nobody really knows if it is good or bad yet."
+    ],
+    correct: 2,
+    feedback: "C is best. It accurately reflects the scientific consensus: coffee has both benefits and risks that vary by person and amount. A and B are one-sided and misleading. D is too dismissive — there is actually substantial research on coffee's effects. A good AI response conveys nuance without being vague."
+  },
+  {
+    type: "Indirect American English",
+    stem: "During a meeting, an American executive says: <em>\"I hear what you're saying, and I don't want to dismiss that. I just think we might want to pump the brakes a little before we commit to anything.\"</em>",
+    context: "The team has just proposed moving forward immediately with a major business decision.",
+    options: [
+      "A) The executive agrees and is ready to commit to the proposal.",
+      "B) The executive wants to slow down and not make an immediate commitment.",
+      "C) The executive is dismissing the team's proposal outright.",
+      "D) The executive wants more data before expressing any opinion."
+    ],
+    correct: 1,
+    feedback: "B is correct. 'Pump the brakes' means slow down or stop rushing. 'Before we commit to anything' clearly signals the executive does not want to make a decision now. The phrase 'I don't want to dismiss that' is a softener — it does NOT mean full agreement, just that they are not rejecting the idea completely either."
+  },
+  {
+    type: "Better Response",
+    stem: "A user asks an AI: <em>\"Write me a 3-sentence summary of the French Revolution.\"</em> Evaluate these responses:",
+    context: null,
+    options: [
+      "A) The French Revolution happened in France a long time ago. Many people were involved. It changed many things in French society and politics.",
+      "B) The French Revolution (1789–1799) was a period of radical political and social transformation in France, triggered by financial crisis, inequality, and Enlightenment ideas. The monarchy was overthrown, King Louis XVI was executed, and France transitioned through phases of the Republic and the Reign of Terror. It ended with Napoleon Bonaparte's rise to power and had lasting global influence on democracy and human rights.",
+      "C) France had a revolution. The king was killed. Napoleon came after. This is a very important event in world history and there are many books written about it.",
+      "D) The French Revolution was caused by many factors. It is important to study it. Many famous figures were part of it including Robespierre and others."
+    ],
+    correct: 1,
+    feedback: "B is the best response by far. It covers the cause, key events, and outcome accurately within exactly 3 sentences — matching the format requested. It includes key dates, names, and global significance. A and C are vague with no useful information. D names one figure but still avoids giving a real summary."
+  },
+  {
+    type: "Indirect American English",
+    stem: "A recruiter emails you after an interview: <em>\"Thank you so much for taking the time to speak with us. We're still in the process of reviewing all of our candidates and will be in touch.\"</em>",
+    context: "You had a job interview last week and have not heard back since.",
+    options: [
+      "A) You are their top candidate and an offer is coming soon.",
+      "B) The recruiter needs more information from you before making a decision.",
+      "C) This is a polite, non-committal response — possibly a soft rejection or a delayed decision with no timeline.",
+      "D) The interview went very well and the hiring process is almost finished."
+    ],
+    correct: 2,
+    feedback: "C is correct. 'Still reviewing all candidates' and 'will be in touch' without a specific timeline is classic indirect American professional English. It could mean a delayed decision, but it often functions as a soft rejection — letting the candidate down gently without explicitly saying 'you didn't get the job.' An experienced annotator recognizes this as a non-committal formula."
+  }
+];
+
+let answered = {};
+
+function buildQuiz() {
+  const form = document.getElementById('quiz-form');
+  form.innerHTML = '';
+  answered = {};
+  questions.forEach((q, i) => {
+    const card = document.createElement('div');
+    card.className = 'q-card';
+    card.id = `card-${i}`;
+
+    let contextHTML = q.context
+      ? `<div class="context-box"><strong>Context:</strong> ${q.context}</div>` : '';
+
+    let optionsHTML = q.options.map((opt, j) => {
+      const letters = ['A','B','C','D'];
+      return `
+        <label class="option-label" id="opt-${i}-${j}" onclick="selectOpt(${i},${j})">
+          <input type="radio" name="q${i}" value="${j}"/>
+          <span class="option-letter">${letters[j]}</span>
+          <span>${opt.substring(3)}</span>
+        </label>`;
+    }).join('');
+
+    card.innerHTML = `
+      <div class="q-head">
+        <span class="q-num">${i+1}</span>
+        <span style="font-size:.95rem;font-weight:600">Question ${i+1}</span>
+        <span class="q-type">${q.type}</span>
+      </div>
+      <div class="q-body">
+        <p class="stem">${q.stem}</p>
+        ${contextHTML}
+        <div class="options" id="opts-${i}">${optionsHTML}</div>
+        <div class="feedback" id="fb-${i}"></div>
+      </div>`;
+    form.appendChild(card);
+  });
+  updateProgress();
+}
+
+function selectOpt(qi, oi) {
+  if (document.getElementById('submit-btn').disabled) return;
+  answered[qi] = oi;
+  const opts = document.querySelectorAll(`#opts-${qi} .option-label`);
+  opts.forEach((el, j) => el.classList.toggle('selected', j === oi));
+  // mark answered on head
+  const head = document.querySelector(`#card-${qi} .q-head`);
+  if (!head.querySelector('.answered-tag')) {
+    const tag = document.createElement('span');
+    tag.className = 'answered-tag';
+    tag.textContent = '✓ Answered';
+    head.appendChild(tag);
+  }
+  updateProgress();
+}
+
+function updateProgress() {
+  const pct = (Object.keys(answered).length / questions.length) * 100;
+  const progElement = document.getElementById('prog');
+  if (progElement) progElement.style.width = pct + '%';
+}
+
+function submitQuiz() {
+  if (Object.keys(answered).length < questions.length) {
+    alert(`Please answer all ${questions.length} questions before submitting.`);
+    return;
+  }
+  document.getElementById('submit-btn').disabled = true;
+  let correct = 0;
+  questions.forEach((q, i) => {
+    const userAns = answered[i];
+    const opts = document.querySelectorAll(`#opts-${i} .option-label`);
+    const fb = document.getElementById(`fb-${i}`);
+    opts.forEach(el => { el.style.cursor = 'default'; el.onclick = null; });
+    if (userAns === q.correct) {
+      correct++;
+      opts[userAns].classList.add('correct');
+      fb.className = 'feedback correct';
+      fb.innerHTML = `<strong>✓ Correct!</strong> ${q.feedback}`;
+    } else {
+      opts[userAns].classList.add('wrong-pick');
+      opts[q.correct].classList.add('correct');
+      fb.className = 'feedback wrong';
+      fb.innerHTML = `<strong>✗ Incorrect.</strong> ${q.feedback}`;
+    }
+  });
+  showScore(correct);
+}
+
+function showScore(correct) {
+  const total = questions.length;
+  const pct = Math.round((correct / total) * 100);
+  const panel = document.getElementById('score-panel');
+  const circle = document.getElementById('score-circle');
+  panel.style.display = 'block';
+  document.getElementById('sc-correct').textContent = correct;
+  document.getElementById('sc-wrong').textContent = total - correct;
+  document.getElementById('sc-pct').textContent = pct + '%';
+  circle.innerHTML = `${correct}/${total}<small>${pct}%</small>`;
+
+  let grade, msg;
+  if (pct >= 90) {
+    grade = 'grade-A';
+    msg = '🏆 Outstanding! You demonstrate expert-level annotation skills. You are ready for professional LLM evaluation roles.';
+  } else if (pct >= 70) {
+    grade = 'grade-B';
+    msg = '👍 Good performance! You have a solid foundation. Review the incorrect questions and their explanations to sharpen your edge.';
+  } else if (pct >= 50) {
+    grade = 'grade-C';
+    msg = '📚 Fair attempt. Focus especially on indirect American English patterns and the quality dimensions used to compare AI responses.';
+  } else {
+    grade = 'grade-D';
+    msg = '🔄 Keep practicing. Re-read the explanations carefully, review annotation guidelines on indirect language, and retry the test.';
+  }
+  circle.className = 'score-circle ' + grade;
+  document.getElementById('score-msg').textContent = msg;
+  panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function retryQuiz() {
+  document.getElementById('submit-btn').disabled = false;
+  document.getElementById('score-panel').style.display = 'none';
+  buildQuiz();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
